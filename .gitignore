@@ -1,0 +1,10 @@
+build/
+build-*/
+qtlab4-build/
+*.user
+*.user.*
+CMakeLists.txt.user
+my-opencode-manager-V1.0.tar.gz
+.DS_Store
+Thumbs.db
+*.swp
