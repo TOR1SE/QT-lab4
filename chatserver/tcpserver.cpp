@@ -107,6 +107,11 @@ void TcpServer::onLine(const QByteArray &line, ClientConnection *who)
         pong[QStringLiteral("type")] = QStringLiteral("pong");
         sendTo(who, pong);
     }
+    else if (type == QStringLiteral("logout")) {
+        // 客户端主动断开前先发 logout，这里显式走一次正常退出流程
+        emit log(QString::fromUtf8("用户「%1」请求退出").arg(who->name()));
+        removeClient(who, QString::fromUtf8("客户端主动退出"));
+    }
     else
         emit log(QString::fromUtf8("未知消息类型：%1").arg(type));
 }

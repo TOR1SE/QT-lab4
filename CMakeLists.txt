@@ -20,3 +20,4 @@ find_package(Qt6 REQUIRED COMPONENTS Core Widgets Network Concurrent)
 
 add_subdirectory(chatserver)
 add_subdirectory(chatclient)
+add_subdirectory(chatdemo)
