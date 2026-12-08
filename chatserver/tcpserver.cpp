@@ -72,6 +72,8 @@ void TcpServer::incomingConnection(qintptr descriptor)
     connect(conn, &ClientConnection::lineReceived, this, &TcpServer::onLine);
     connect(conn, &ClientConnection::disconnected, this, &TcpServer::onClientDisconnected);
     connect(conn, &ClientConnection::errorOccurred, this, &TcpServer::onClientError);
+    // socket 真正断开后再结束线程，避免先 quit() 丢掉排队中的写操作
+    connect(conn, &ClientConnection::disconnected, thread, &QThread::quit);
 
     // 线程结束后清理对象与线程 itself
     connect(thread, &QThread::finished, conn, &QObject::deleteLater);
@@ -183,13 +185,18 @@ void TcpServer::handleChat(const QJsonObject &obj, ClientConnection *who)
         broadcast(payload); // 广播包含发送者自己，客户端按 from 区分显示
     } else {
         emit log(QString::fromUtf8("私聊：%1 -> %2：%3").arg(who->name(), to, content));
+        bool found = false;
         QMutexLocker locker(&m_mutex);
         for (ClientConnection *c : m_clients) {
             if (c->name() == to || c->name() == who->name()) {
                 QMetaObject::invokeMethod(c, "sendMessage", Qt::QueuedConnection,
                                           Q_ARG(QByteArray, payload));
+                if (c->name() == to)
+                    found = true;
             }
         }
+        if (!found)
+            emit log(QString::fromUtf8("私聊目标「%1」不在线，仅发送者收到回显").arg(to));
     }
 }
 
@@ -228,15 +235,23 @@ void TcpServer::removeClient(ClientConnection *who, const QString &reason)
 
     emit log(QString::fromUtf8("用户「%1」离开（%2）").arg(name.isEmpty() ? QString::fromUtf8("未登录") : name, reason));
 
-    // 把连接对象从其线程中移出并结束线程
+    // 把连接对象从其线程中移出并结束线程。
+    // 这里用 BlockingQueuedConnection：主线程等工作线程把 socket 关闭执行完再往下走。
+    // 之前用 QueuedConnection + 立即 quit()，队列里的关闭调用有可能被丢掉，
+    // 表现是客户端收到了 server_closed 但连接没干净地断开。
     QThread *thread = m_threads.value(who, nullptr);
     if (thread) {
         m_threads.remove(who);
-        QMetaObject::invokeMethod(who, "disconnectFromClient", Qt::QueuedConnection);
+        if (thread->isRunning()) {
+            QMetaObject::invokeMethod(who, "disconnectFromClient", Qt::BlockingQueuedConnection);
+        }
+        // socket 断开的 disconnected 信号已经会触发 thread->quit()，这里再调用一次兜底
         thread->quit();
-        thread->wait(3000);
-        if (thread->isRunning())
+        if (!thread->wait(3000)) {
+            emit log(QString::fromUtf8("警告：工作线程 3 秒内未退出，强制结束"));
             thread->terminate();
+            thread->wait();
+        }
     } else {
         who->deleteLater();
     }

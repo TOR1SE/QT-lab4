@@ -109,6 +109,12 @@ void ChatClient::onDisconnected()
 void ChatClient::onReadyRead()
 {
     m_buffer.append(m_socket->readAll());
+    // 防御异常服务端持续发无换行数据导致内存无限增长
+    if (m_buffer.size() > 1024 * 1024) {
+        m_buffer.clear();
+        emit message(QString::fromUtf8("接收缓冲区异常，已丢弃未解析数据"));
+        return;
+    }
     int idx;
     while ((idx = m_buffer.indexOf('\n')) >= 0) {
         const QByteArray line = m_buffer.left(idx).trimmed();
