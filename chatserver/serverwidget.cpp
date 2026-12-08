@@ -14,7 +14,7 @@
 ServerWidget::ServerWidget(QWidget *parent)
     : QWidget(parent)
 {
-    setWindowTitle(QString::fromUtf8("聊天室服务器 - 实验4"));
+    setWindowTitle(QString::fromUtf8("林苗苗的聊天室"));
     resize(560, 520);
 
     // ---- 顶部：端口与启动/停止 ----

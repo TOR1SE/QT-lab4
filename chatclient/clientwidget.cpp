@@ -16,7 +16,7 @@
 ClientWidget::ClientWidget(QWidget *parent)
     : QWidget(parent)
 {
-    setWindowTitle(QString::fromUtf8("聊天室客户端 - 实验4"));
+    setWindowTitle(QString::fromUtf8("林苗苗的聊天室"));
     resize(680, 520);
 
     // ---- 连接区 ----
